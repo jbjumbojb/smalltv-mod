@@ -5,6 +5,9 @@
 #ifndef pgm_read_byte
 #define pgm_read_byte(p) (*reinterpret_cast<const unsigned char*>(p))
 #endif
+#ifndef pgm_read_ptr
+#define pgm_read_ptr(p) (*(p))
+#endif
 #ifndef memcpy_P
 #define memcpy_P memcpy
 #endif

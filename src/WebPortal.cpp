@@ -19,6 +19,9 @@
 #include "OtaUpdate.h"
 #include "BuildInfo.h"
 #include "StockClient.h"
+#if WITH_BITCOIN
+#include "BitcoinClient.h"
+#endif
 #include "UsageClient.h"
 #if WITH_RADAR
 #include "RadarClient.h"
@@ -304,6 +307,7 @@ static void handleGetConfig() {
   // Which features are compiled in (so a lean build hides the tabs it dropped).
   JsonObject feat = root["features"].to<JsonObject>();
   feat["ticker"] = (bool)WITH_TICKER;
+  feat["bitcoin"] = (bool)WITH_BITCOIN;
   feat["usage"]  = (bool)WITH_USAGE;
   feat["radar"]  = (bool)WITH_RADAR;
   feat["rain"]   = (bool)WITH_RAIN;
@@ -381,6 +385,25 @@ static smalltv::StatusTicker statusTicker(size_t i) {
     }
   }
   return t;
+}
+#endif
+#if WITH_BITCOIN
+static smalltv::StatusBitcoinFeed statusBitcoinFeed(size_t i) {
+  const BtcFeedState& f = btcFeed(i);
+  smalltv::StatusBitcoinFeed r;
+  // PieceWriter consumes this row before the next call overwrites the buffers.
+  static char name[16], stage[20];
+  strncpy_P(name, btcFeedName(i), sizeof name - 1);
+  name[sizeof name - 1] = 0;
+  strncpy_P(stage, btcStageName(f.stage), sizeof stage - 1);
+  stage[sizeof stage - 1] = 0;
+  r.name = name;
+  r.stage = stage;
+  r.error = f.error;
+  r.http = f.http;
+  if (f.lastTryMs) { r.hasTried = true; r.triedAgo = (millis() - f.lastTryMs) / 1000; }
+  if (f.lastOkMs) { r.hasOk = true; r.okAgo = (millis() - f.lastOkMs) / 1000; }
+  return r;
 }
 #endif
 
@@ -493,6 +516,11 @@ static void handleStatus() {
 #endif
 #if WITH_TICKER
   smalltv::writeStatusTickers(out, stocksCount(), statusTicker);
+#endif
+#if WITH_BITCOIN
+  smalltv::writeStatusBitcoin(out,
+      btcCurrency() == BTC_CURRENCY_USD ? "USD" : "THB",
+      BTC_FEED_COUNT, statusBitcoinFeed);
 #endif
 #if WITH_RADAR
   // Report the last poll's outcome even when older aircraft remain cached.
@@ -835,6 +863,9 @@ static void handleRefresh() {
   if (!requireAuth()) return;
 #if WITH_TICKER
   stocksForceRefresh();
+#endif
+#if WITH_BITCOIN
+  btcForceRefresh();
 #endif
 #if WITH_RAIN
   rainForceRefresh();

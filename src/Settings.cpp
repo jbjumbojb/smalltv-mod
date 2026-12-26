@@ -131,6 +131,34 @@ void TickerSettings::fromJson(JsonObjectConst o) {
 }
 
 // ===========================================================================
+// Bitcoin blockclock slice
+// ===========================================================================
+void BtcSettings::setDefaults() {
+  currency = DEFAULT_BTC_CURRENCY;
+  pollSec = DEFAULT_BTC_POLL_SEC;
+  rotateSec = DEFAULT_BTC_ROTATE_SEC;
+  showQuote = DEFAULT_BTC_SHOW_QUOTE;
+}
+
+void BtcSettings::toJson(JsonObject o) const {
+  o["currency"] = currency == BTC_CURRENCY_USD ? "USD" : "THB";
+  o["pollSec"] = pollSec;
+  o["rotateSec"] = rotateSec;
+  o["showQuote"] = showQuote;
+}
+
+void BtcSettings::fromJson(JsonObjectConst o) {
+  if (o["currency"].is<const char*>()) {
+    String c = o["currency"].as<String>();
+    if (c.equalsIgnoreCase("USD")) currency = BTC_CURRENCY_USD;
+    else if (c.equalsIgnoreCase("THB")) currency = BTC_CURRENCY_THB;
+  }
+  if (o["pollSec"].is<int>()) pollSec = constrain((int)o["pollSec"], 30, 3600);
+  if (o["rotateSec"].is<int>()) rotateSec = constrain((int)o["rotateSec"], 3, 300);
+  if (o["showQuote"].is<bool>()) showQuote = o["showQuote"];
+}
+
+// ===========================================================================
 // Usage slice
 // ===========================================================================
 void UsageSettings::setDefaults() {
@@ -653,6 +681,7 @@ void Settings::setDefaults() {
   carouselRain = false;    // opt in: fetches from a third-party service, nobody gets it from an upgrade
   carouselTheme = false;   // opt in: needs an installed theme, else the slot shows an error
   carouselCalendar = false;   // opt in: needs a feed address
+  carouselBitcoin = false;  // opt in: public network requests on the normal cadence
   httpTimeout = DEFAULT_HTTP_TIMEOUT;
 
   brightness = DEFAULT_BRIGHTNESS;
@@ -661,6 +690,7 @@ void Settings::setDefaults() {
   rotation = 0;
 
   ticker.setDefaults();
+  bitcoin.setDefaults();
   usage.setDefaults();
   radar.setDefaults();
   rain.setDefaults();
@@ -756,6 +786,7 @@ void settingsToJson(const Settings& s, JsonObject root, bool includeSecrets) {
     s.themeRotation.write(root[F("themeRotation")].to<JsonObject>());
 #endif
   root["mode"]              = (s.mode == MODE_THEME)    ? "theme"
+                            : (s.mode == MODE_BITCOIN)  ? "bitcoin"
                             : (s.mode == MODE_RAIN)     ? "rain"
                             : (s.mode == MODE_CALENDAR) ? "calendar"
                             : (s.mode == MODE_RADAR)    ? "radar"
@@ -770,6 +801,7 @@ void settingsToJson(const Settings& s, JsonObject root, bool includeSecrets) {
   root["carouselTheme"]     = s.carouselTheme;
   root[F("carouselRain")]      = s.carouselRain;
   root[F("carouselCalendar")]  = s.carouselCalendar;
+  root[F("carouselBitcoin")]   = s.carouselBitcoin;
   root["httpTimeout"]       = s.httpTimeout;
   root["brightness"]        = s.brightness;
   root["autoBrightness"]    = s.autoBrightness;
@@ -778,6 +810,7 @@ void settingsToJson(const Settings& s, JsonObject root, bool includeSecrets) {
 
   // Feature slices
   s.ticker.toJson(root["ticker"].to<JsonObject>());
+  s.bitcoin.toJson(root[F("bitcoin")].to<JsonObject>());
   s.usage.toJson(root["usage"].to<JsonObject>());
   s.radar.toJson(root["radar"].to<JsonObject>());
   s.rain.toJson(root["rain"].to<JsonObject>());
@@ -837,6 +870,7 @@ void settingsApplyJson(Settings& s, JsonObjectConst root) {
   if (root["mode"].is<const char*>()) {
     String m = root["mode"].as<String>();
     s.mode = m.equalsIgnoreCase("theme")    ? MODE_THEME
+           : m.equalsIgnoreCase("bitcoin")  ? MODE_BITCOIN
            : m.equalsIgnoreCase("rain")     ? MODE_RAIN
            : m.equalsIgnoreCase("calendar") ? MODE_CALENDAR
            : m.equalsIgnoreCase("radar")    ? MODE_RADAR
@@ -866,6 +900,7 @@ void settingsApplyJson(Settings& s, JsonObjectConst root) {
   if (root["carouselTheme"].is<bool>())   s.carouselTheme = root["carouselTheme"];
   if (root[F("carouselRain")].is<bool>())    s.carouselRain = root[F("carouselRain")];
   if (root[F("carouselCalendar")].is<bool>()) s.carouselCalendar = root[F("carouselCalendar")];
+  if (root[F("carouselBitcoin")].is<bool>()) s.carouselBitcoin = root[F("carouselBitcoin")];
 
   if (root["httpTimeout"].is<int>())        s.httpTimeout = constrain((int)root["httpTimeout"], 1000, 20000);
   if (root["brightness"].is<int>())         s.brightness = constrain((int)root["brightness"], 0, 100);
@@ -878,6 +913,7 @@ void settingsApplyJson(Settings& s, JsonObjectConst root) {
   // "pollSec" thus seeds both ticker and usage cadence on first upgrade.
   JsonObjectConst t = root["ticker"].is<JsonObjectConst>() ? root["ticker"].as<JsonObjectConst>() : root;
   s.ticker.fromJson(t);
+  if (root[F("bitcoin")].is<JsonObjectConst>()) s.bitcoin.fromJson(root[F("bitcoin")].as<JsonObjectConst>());
   JsonObjectConst u = root["usage"].is<JsonObjectConst>() ? root["usage"].as<JsonObjectConst>() : root;
   s.usage.fromJson(u);
   // Radar has no legacy flat layout; only apply when its nested object is present.

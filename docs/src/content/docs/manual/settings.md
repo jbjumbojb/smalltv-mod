@@ -3,7 +3,7 @@ title: Settings explained
 description: Every tab in the settings page, and every option in it, in plain language.
 ---
 
-The settings page is a single page with tabs across the top: Status, WiFi, Display, Ticker, Clawdmeter, Radar, Rain, Home Assistant, System. Not every device has all of them: the lean ESP8266 image has no Clawdmeter or Home Assistant tab, and the NM-TV-154's `-esp32-wg` image has no Rain tab. This page goes through each tab. For the technical reference (data source details, exact request formats) see [Data sources](/smalltv-mod/reference/data-sources/) and each mode's own page.
+The settings page is a single page with tabs across the top: Status, WiFi, Display, Ticker, Bitcoin, Clawdmeter, Radar, Rain, Home Assistant, System. Not every device has all of them: the lean ESP8266 image has no Clawdmeter or Home Assistant tab, and the NM-TV-154's `-esp32-wg` image has no Rain tab. This page goes through each tab. For the technical reference (data source details, exact request formats) see [Data sources](/smalltv-mod/reference/data-sources/) and each mode's own page.
 
 One button applies everything: **Save settings**, at the bottom of the page, under every tab. Nothing you type takes effect until you press it. If a save fails, a message on the page says why, and the device keeps its previous settings.
 
@@ -29,7 +29,7 @@ Networks must be 2.4 GHz. If your network is not in the scan, see [Troubleshooti
 
 ## Display
 
-**Mode**: which feature is on screen (Ticker, Clawdmeter, Radar, Rain, Home Assistant or Theme clock), named after the tab that configures it. Or pick **Carousel** to rotate between the modes you tick below it, staying on each for the number of seconds you set (30 by default). **Theme clock** and **Rain** start unticked in the carousel. Tick Theme clock once a theme is installed. Each mode has its own tab whether or not it is active, so you can set up the ticker and the radar first and switch to Carousel once both are ready.
+**Mode**: which feature is on screen (Ticker, Bitcoin blockclock, Clawdmeter, Radar, Rain, Calendar, Home Assistant or Theme clock), named after the tab that configures it. Or pick **Carousel** to rotate between the modes you tick below it, staying on each for the number of seconds you set (30 by default). **Bitcoin**, **Calendar**, **Theme clock** and **Rain** start unticked in the carousel. Tick Theme clock once a theme is installed. Each mode has its own tab whether or not it is active, so you can set up the ticker and the radar first and switch to Carousel once both are ready.
 
 **Theme clocks**: pick an installed clock face and press **Use theme**, remove one with **Remove**, or choose a `.stheme` file and press **Install .stheme** to add one. Themes are made in [SmallTV Studio](https://giovi321.github.io/smalltv-studio/), and the format is in [Theme clocks](/smalltv-mod/features/themes/). The lean ESP8266 image leaves this card out.
 
@@ -61,6 +61,10 @@ Enable **Rotate clock themes** to [cycle through selected faces](/smalltv-mod/fe
 **Tickers**: up to eight rows, each with a symbol, an optional display name, a data source, and an optional quantity and cost that turn it into a position (see [Everyday use](/smalltv-mod/manual/everyday/#the-portfolio-page)). Yahoo Finance is the default source and needs no other setup. [Data sources](/smalltv-mod/reference/data-sources/) covers the other sources and what their symbol field expects.
 
 **cash.ch symbol finder**: paste a link from cash.ch, an ISIN or an instrument name, press Find, and click a result to add it as a ticker. The search runs from your browser, not from the device.
+
+## Bitcoin
+
+**Live data** shows the five independent feeds and their last result. **Refresh data now** makes them all due. **Price currency** selects THB (Bitkub) or USD (mempool.space), **Show each page** controls the block/price/network/quote rotation, and **Refresh fast data** controls height, fees and price. Difficulty and hashrate have slower minimum intervals. Untick **Include the Satoshi quote page** to rotate only the three data pages. See [Bitcoin blockclock](/smalltv-mod/features/bitcoin/) for providers and examples.
 
 ## Clawdmeter
 

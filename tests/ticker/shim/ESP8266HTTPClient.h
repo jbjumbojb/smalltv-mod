@@ -17,6 +17,7 @@ class HTTPClient {
   void setUserAgent(const char*) {}
   void setFollowRedirects(unsigned) {}
   int GET() { client_->connect("feed", 80); ++httpRequests(); return httpStatus(); }
+  int getSize() { return networkBody() ? networkBody()->available() : -1; }
   Client& getStream() { return *client_; }
   void end() {}
  private:

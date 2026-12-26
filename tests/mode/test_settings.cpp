@@ -45,6 +45,7 @@ static void testNamesSetTheMode() {
   CHECK(after(MODE_STOCKS, "{\"mode\":\"radar\"}") == MODE_RADAR, "radar");
   CHECK(after(MODE_STOCKS, "{\"mode\":\"rain\"}") == MODE_RAIN, "rain");
   CHECK(after(MODE_STOCKS, "{\"mode\":\"usage\"}") == MODE_USAGE, "usage");
+  CHECK(after(MODE_STOCKS, "{\"mode\":\"bitcoin\"}") == MODE_BITCOIN, "bitcoin");
   CHECK(after(MODE_STOCKS, "{\"mode\":\"ha\"}") == MODE_HA, "ha");
   CHECK(after(MODE_STOCKS, "{\"mode\":\"carousel\"}") == MODE_CAROUSEL, "carousel");
   CHECK(after(MODE_RADAR, "{\"mode\":\"stocks\"}") == MODE_STOCKS, "stocks");
@@ -158,6 +159,32 @@ static void testRainSlice() {
   CHECK(u.rain.windUnit == 3, "wind unit round-trips through export and import");
 }
 
+static void testBitcoinSlice() {
+  Settings s;
+  s.setDefaults();
+  CHECK(s.bitcoin.currency == BTC_CURRENCY_THB, "THB default");
+  CHECK(s.bitcoin.pollSec == DEFAULT_BTC_POLL_SEC, "poll default");
+  CHECK(s.bitcoin.rotateSec == DEFAULT_BTC_ROTATE_SEC, "rotation default");
+  CHECK(s.bitcoin.showQuote && !s.carouselBitcoin, "quote on, carousel opt-in");
+
+  apply(s, "{\"carouselBitcoin\":true,\"bitcoin\":{\"currency\":\"usd\",\"pollSec\":90,\"rotateSec\":12,\"showQuote\":false}}");
+  CHECK(s.bitcoin.currency == BTC_CURRENCY_USD && s.carouselBitcoin, "USD + carousel applied");
+  CHECK(s.bitcoin.pollSec == 90 && s.bitcoin.rotateSec == 12 && !s.bitcoin.showQuote, "Bitcoin fields applied");
+  apply(s, "{\"bitcoin\":{\"pollSec\":1,\"rotateSec\":999}}");
+  CHECK(s.bitcoin.pollSec == 30 && s.bitcoin.rotateSec == 300, "Bitcoin timing clamped");
+  CHECK(s.bitcoin.currency == BTC_CURRENCY_USD && !s.bitcoin.showQuote, "partial save keeps other fields");
+  apply(s, "{\"bitcoin\":{\"currency\":\"not-a-currency\"}}");
+  CHECK(s.bitcoin.currency == BTC_CURRENCY_USD, "unknown currency keeps stored value");
+
+  JsonDocument out;
+  s.bitcoin.toJson(out.to<JsonObject>());
+  Settings t;
+  t.setDefaults();
+  t.bitcoin.fromJson(out.as<JsonObjectConst>());
+  CHECK(t.bitcoin.currency == BTC_CURRENCY_USD && t.bitcoin.pollSec == 30 &&
+        t.bitcoin.rotateSec == 300 && !t.bitcoin.showQuote, "Bitcoin export/import round trip");
+}
+
 int main() {
   testNamesSetTheMode();
   testEmptyMode();
@@ -165,6 +192,7 @@ int main() {
   testNoModeOrOtherType();
   testImport();
   testRainSlice();
+  testBitcoinSlice();
   printf("%d checks, %d failed\n", g_checks, g_failed);
   return g_failed ? 1 : 0;
 }

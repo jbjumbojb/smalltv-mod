@@ -65,6 +65,14 @@ struct StatusTicker {
   float changePct = 0;
   bool onRange = false;         // the change is over the range, not the day
 };
+struct StatusBitcoinFeed {
+  const char* name = "";
+  const char* stage = "";
+  bool error = false;
+  int http = 0;                   // left out when 0
+  bool hasTried = false, hasOk = false;
+  uint32_t triedAgo = 0, okAgo = 0;
+};
 struct StatusRadar {
   uint8_t count = 0;
   bool error = false;
@@ -314,6 +322,26 @@ template <class Out, class Row> void writeStatusTickers(Out& out, size_t count, 
     jsonout::raw(out, PSTR("}"));
   }
   jsonout::raw(out, PSTR("]"));
+}
+
+// `,"bitcoin":{"currency":"THB","feeds":[...]}`. No provider URL or
+// large market value is copied into the status reply; each row is streamed.
+template <class Out, class Row> void writeStatusBitcoin(Out& out, const char* currency,
+                                                        size_t count, Row&& rowAt) {
+  using statusout::member;
+  member(out, PSTR(",\"bitcoin\":{\"currency\":"), currency);
+  jsonout::raw(out, PSTR(",\"feeds\":["));
+  for (size_t i = 0; i < count; i++) {
+    const StatusBitcoinFeed f = rowAt(i);
+    member(out, i ? PSTR(",{\"name\":") : PSTR("{\"name\":"), f.name);
+    member(out, PSTR(",\"stage\":"), f.stage);
+    member(out, PSTR(",\"error\":"), f.error);
+    if (f.http) member(out, PSTR(",\"http\":"), f.http);
+    if (f.hasTried) member(out, PSTR(",\"triedAgo\":"), f.triedAgo);
+    if (f.hasOk) member(out, PSTR(",\"okAgo\":"), f.okAgo);
+    jsonout::raw(out, PSTR("}"));
+  }
+  jsonout::raw(out, PSTR("]}"));
 }
 
 // `,"radar":{...}`.

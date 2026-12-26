@@ -28,7 +28,7 @@
 
 > Not affiliated with GeekMagic or Anthropic. This firmware replaces the stock firmware entirely.
 
-Open-source firmware for the GeekMagic SmallTV, a desk cube with a 1.54" colour screen, and six related devices. It replaces the stock apps with a stock ticker, a Claude usage meter, a plane radar and a rain radar, plus Home Assistant screens, theme clocks and notifications. You set it up in a built-in web UI, and it updates over WiFi.
+Open-source firmware for the GeekMagic SmallTV, a desk cube with a 1.54" colour screen, and six related devices. It replaces the stock apps with a stock ticker, a Bitcoin blockclock, a Claude usage meter, a plane radar and a rain radar, plus Home Assistant screens, theme clocks and notifications. You set it up in a built-in web UI, and it updates over WiFi.
 
 <p align="center">
   <img src="docs/public/assets/screen.svg" alt="The SmallTV showing the stock ticker, the Claude usage meter and the plane radar" width="900" />
@@ -49,6 +49,7 @@ Open-source firmware for the GeekMagic SmallTV, a desk cube with a 1.54" colour 
 ## Features
 
 - [Stock and crypto ticker](https://giovi321.github.io/smalltv-mod/features/ticker/): price, change and a sparkline for up to 8 symbols, from Yahoo Finance, cash.ch or your own webhook, with an optional portfolio P/L page
+- [Bitcoin blockclock](https://giovi321.github.io/smalltv-mod/features/bitcoin/): block height and halving countdown, BTC/THB or BTC/USD and sats per fiat, fees, hashrate, difficulty adjustment and offline Satoshi quotes
 - [Claude usage meter](https://giovi321.github.io/smalltv-mod/features/usage/): your 5-hour and 7-day usage with reset countdowns and an animated mascot, sent by [clawdmeter-daemon](https://github.com/giovi321/clawdmeter-daemon) on your PC
 - [Plane radar](https://giovi321.github.io/smalltv-mod/features/radar/): nearby aircraft on a scope centred on you, from adsb.fi, adsb.lol, a local ADS-B receiver or a webhook. On the ESP8266 the public feeds need a [relay](https://giovi321.github.io/smalltv-mod/features/radar-relay/) ([#140](https://github.com/giovi321/smalltv-mod/issues/140)), and 3.14.1 or later
 - [Rain radar](https://giovi321.github.io/smalltv-mod/features/rain/): the last 2 hours of rain around you from RainViewer, animated, with an optional wind arrow

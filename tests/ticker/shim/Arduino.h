@@ -58,4 +58,5 @@ class Client : public Stream {
   virtual uint8_t connected() { return 1; }
   virtual void stop() {}
   virtual int read(uint8_t*, size_t) = 0;
+  unsigned long timeout() const { return timeout_; }
 };

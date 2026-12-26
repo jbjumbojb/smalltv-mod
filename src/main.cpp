@@ -3,6 +3,7 @@
 // Three features, each a self-contained DisplayMode (see Mode.h), picked in the
 // web UI and dispatched from the registry below:
 //   - Ticker (features/ticker):  stock/crypto price, % change, sparkline.
+//   - Bitcoin (features/bitcoin): blockclock, price, fees, mining and quotes.
 //   - Usage  (features/usage):   Claude 5h/7d usage bars + animated mascot.
 //   - Radar  (features/radar):   live ADS-B plane radar (compiled in when WITH_RADAR).
 // Shared plumbing (WiFi, web UI, OTA, display core, settings) lives at src root.
@@ -36,6 +37,9 @@
 #if WITH_TICKER
 #include "TickerMode.h"
 #endif
+#if WITH_BITCOIN
+#include "BitcoinMode.h"
+#endif
 #if WITH_USAGE
 #include "UsageMode.h"
 #endif
@@ -60,6 +64,9 @@
 static DisplayMode* kModes[] = {
 #if WITH_TICKER
   &g_tickerMode,
+#endif
+#if WITH_BITCOIN
+  &g_bitcoinMode,
 #endif
 #if WITH_USAGE
   &g_usageMode,
@@ -92,6 +99,7 @@ static bool     g_carPaused = false;   // button paused the auto-rotation (stays
 static bool carouselHas(const Settings& s, const DisplayMode* m) {
   switch (m->modeConst()) {
     case MODE_STOCKS: return s.carouselTicker;
+    case MODE_BITCOIN: return s.carouselBitcoin;
     case MODE_USAGE:  return s.carouselUsage;
     case MODE_RADAR:  return s.carouselRadar;
 #if WITH_RAIN
@@ -266,6 +274,11 @@ static void buttonNext() {
 #if WITH_HA
   // Home Assistant mode rotates its own screens: step through them directly.
   if (g_settings.mode == MODE_HA) { g_haMode.nextPage(); return; }
+#endif
+#if WITH_BITCOIN
+  // Bitcoin has its own block/price/network/quote pages. In carousel mode the
+  // same action keeps its usual meaning and advances to the next feature.
+  if (g_settings.mode == MODE_BITCOIN) { g_bitcoinMode.nextPage(); return; }
 #endif
   if (g_settings.mode != MODE_CAROUSEL || kModeCount == 0) return;
   g_carPaused = true;                  // manual navigation stops the auto-rotation

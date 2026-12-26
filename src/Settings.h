@@ -66,6 +66,18 @@ struct TickerSettings {
   void fromJson(JsonObjectConst o);   // applies only the keys present
 };
 
+// ---- Bitcoin blockclock feature slice --------------------------------------
+struct BtcSettings {
+  uint8_t  currency;      // BTC_CURRENCY_THB or BTC_CURRENCY_USD
+  uint16_t pollSec;       // height, fees and selected fiat price
+  uint16_t rotateSec;     // seconds per block/price/network/quote page
+  bool     showQuote;     // include the offline Satoshi quote page
+
+  void setDefaults();
+  void toJson(JsonObject o) const;
+  void fromJson(JsonObjectConst o);
+};
+
 // ---- Claude usage feature slice -------------------------------------------
 struct UsageSettings {
   String   usageUrl;      // daemon HTTP endpoint, e.g. http://192.168.1.10:8787/
@@ -270,7 +282,7 @@ struct Settings {
 
   // --- Carousel (mode == MODE_CAROUSEL): dwell + which features rotate ---
   uint16_t carouselSec;
-  bool carouselTicker, carouselUsage, carouselRadar, carouselHa, carouselTheme, carouselRain, carouselCalendar;
+  bool carouselTicker, carouselUsage, carouselRadar, carouselHa, carouselTheme, carouselRain, carouselCalendar, carouselBitcoin;
 
   // --- Shared HTTP / display ---
   uint16_t httpTimeout; // ms
@@ -281,6 +293,7 @@ struct Settings {
 
   // --- Feature slices ---
   TickerSettings  ticker;
+  BtcSettings     bitcoin;
   UsageSettings   usage;
   RadarSettings   radar;
   RainSettings    rain;

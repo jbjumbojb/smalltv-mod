@@ -162,6 +162,7 @@ src/                    shared core (device, net, web, settings)
   CrashRecord.h         the last-crash record kept in RTC memory (ESP8266)
   features/
     ticker/             TickerMode + StockClient
+    bitcoin/            BitcoinMode + BitcoinClient + calculations and quotes
     usage/              UsageMode + UsageClient + Mascot
     radar/              RadarMode + RadarClient
     notify/             NotifyMode + its overlay frames (armed over HTTP, never persisted)

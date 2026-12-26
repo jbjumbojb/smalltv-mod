@@ -150,6 +150,7 @@
 #define MODE_HA        5             // Home Assistant screens pushed over MQTT
 #define MODE_RAIN      7             // live rain radar (RainViewer)
 #define MODE_CALENDAR  8             // next events of an iCalendar feed or webhook
+#define MODE_BITCOIN   9             // Bitcoin blockclock, price, network and Satoshi quotes
 #define DEFAULT_MODE MODE_STOCKS
 #define DEFAULT_CAROUSEL_SEC 30      // per-mode dwell in carousel
 
@@ -286,6 +287,17 @@
 #ifndef WITH_CALENDAR
 #define WITH_CALENDAR 1
 #endif
+#ifndef WITH_BITCOIN
+#define WITH_BITCOIN 1
+#endif
+
+// Bitcoin blockclock (MODE_BITCOIN)
+#define BTC_CURRENCY_THB      0
+#define BTC_CURRENCY_USD      1
+#define DEFAULT_BTC_CURRENCY  BTC_CURRENCY_THB
+#define DEFAULT_BTC_POLL_SEC  60
+#define DEFAULT_BTC_ROTATE_SEC 10
+#define DEFAULT_BTC_SHOW_QUOTE true
 
 // Claude usage mode: once data stops arriving for this long (PC asleep, daemon
 // stopped, network down) the screen switches from the stats to the idle mascot

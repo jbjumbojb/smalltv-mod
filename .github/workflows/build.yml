@@ -173,6 +173,11 @@ jobs:
       - name: Test mode of a save
         run: sh tests/mode/run.sh
 
+      # Bitcoin blockclock math, public-feed parsers, scheduler, status JSON
+      # and the settings page. Native; uses ArduinoJson from the build above.
+      - name: Test Bitcoin blockclock
+        run: sh tests/bitcoin/run.sh
+
       # The rain frame set: frames named by their radar time, incremental
       # polls, and a set that stays consistent through failed downloads,
       # failed writes, reboots and location changes.

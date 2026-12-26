@@ -28,7 +28,73 @@
 
 > Not affiliated with GeekMagic or Anthropic. This firmware replaces the stock firmware entirely.
 
-Open-source firmware for the GeekMagic SmallTV, a desk cube with a 1.54" colour screen, and six related devices. It replaces the stock apps with a stock ticker, a Bitcoin blockclock, a Claude usage meter, a plane radar and a rain radar, plus Home Assistant screens, theme clocks and notifications. You set it up in a built-in web UI, and it updates over WiFi.
+Open-source firmware for the GeekMagic SmallTV, a desk cube with a 1.54" colour screen, and six related devices. **This change adds a complete Bitcoin blockclock**: block height and halving countdown, THB/USD prices, fees, hashrate, difficulty adjustment and Satoshi quotes, alongside the existing ticker, radars, Home Assistant screens, theme clocks and notifications.
+
+## Bitcoin blockclock
+
+<p align="center">
+  <img src="docs/public/assets/bitcoin-blockclock.png" alt="Bitcoin blockclock, BTC/THB price, network fees and hashrate, and a Satoshi quote on the SmallTV" width="960" />
+</p>
+
+The new native **Bitcoin** mode rotates through four pages:
+
+1. **Blockclock** — current block height, next halving height, blocks remaining and progress through the 210,000-block era.
+2. **Price** — BTC/THB with sats per THB, or BTC/USD with sats per USD. Choose the currency in the web UI; the inverse is calculated on the device.
+3. **Network** — next-block and one-hour fee estimates in sat/vB, current hashrate, blocks to the next difficulty adjustment and its predicted signed percentage.
+4. **Satoshi** — a rotating selection of six sourced quotes stored in the firmware, available even offline.
+
+### Set it up
+
+1. Select **Display → Mode → Bitcoin blockclock** (or tick **Bitcoin** in Carousel).
+2. Open the **Bitcoin** tab and choose **THB** or **USD**, the page dwell and the fast-data refresh period.
+3. Keep the quote page enabled or turn it off, then press **Save settings**.
+
+THB comes from Bitkub's public BTC/THB market. Block height, USD price, fees, difficulty and hashrate come from mempool.space. No API key or NTP clock is required. Each feed retries independently, keeps its last good value after an error, and reports its status in the Bitcoin tab. Difficulty refreshes at most every 5 minutes and hashrate every 15 minutes; height, fees and price default to 60 seconds.
+
+On a SmallTV Pro or NM-TV-154, the configurable **Next page** button action advances these pages in standalone Bitcoin mode. On every board, pages rotate automatically and page dots show the position.
+
+### Try it on a PC
+
+The emulator runs the actual renderer and displays all four pages, both currencies, loading states, stale data and automatic rotation:
+
+```sh
+python3 tools/bitcoin_sim/simulate.py --out /tmp/bitcoin-sim
+python3 tools/bitcoin_sim/simulate.py --currency USD --out /tmp/bitcoin-sim-usd
+```
+
+See the [Bitcoin blockclock guide](https://giovi321.github.io/smalltv-mod/features/bitcoin/) and [simulator notes](tools/bitcoin_sim/).
+
+### OTA update for this change
+
+In the device web UI, choose **System → Manual update (OTA)** and upload `firmware.bin` for your board (not `firmware.factory.bin`):
+
+| Device | OTA file |
+|---|---|
+| Original SmallTV / Ultra / SDPro (ESP8266) | `.pio/build/smalltv/firmware.bin` |
+| ESP8266 lean image | `.pio/build/smalltv_lean/firmware.bin` |
+| SmallTV ESP32-C2 / ESP8684 | `.pio/build/smalltv_c2/firmware.bin` |
+| SmallTV SDC2 | `.pio/build/smalltv_c2_sdc2/firmware.bin` |
+| NM-TV-154 | `.pio/build/smalltv_esp32/firmware.bin` |
+| NM-TV-154 with WireGuard | `.pio/build/smalltv_esp32_wg/firmware.bin` |
+| SmallTV Pro (8 MB) | `.pio/build/smalltv_esp32_8mb/firmware.bin` |
+
+## Features
+
+- [Bitcoin blockclock](https://giovi321.github.io/smalltv-mod/features/bitcoin/): block height and halving countdown, BTC/THB or BTC/USD and sats per fiat, fees, hashrate, difficulty adjustment and offline Satoshi quotes
+- [Stock and crypto ticker](https://giovi321.github.io/smalltv-mod/features/ticker/): price, change and a sparkline for up to 8 symbols, from Yahoo Finance, cash.ch or your own webhook, with an optional portfolio P/L page
+- [Claude usage meter](https://giovi321.github.io/smalltv-mod/features/usage/): your 5-hour and 7-day usage with reset countdowns and an animated mascot, sent by [clawdmeter-daemon](https://github.com/giovi321/clawdmeter-daemon) on your PC
+- [Plane radar](https://giovi321.github.io/smalltv-mod/features/radar/): nearby aircraft on a scope centred on you, from adsb.fi, adsb.lol, a local ADS-B receiver or a webhook. On the ESP8266 the public feeds need a [relay](https://giovi321.github.io/smalltv-mod/features/radar-relay/) ([#140](https://github.com/giovi321/smalltv-mod/issues/140)), and 3.14.1 or later
+- [Rain radar](https://giovi321.github.io/smalltv-mod/features/rain/): the last 2 hours of rain around you from RainViewer, animated, with an optional wind arrow
+- [Calendar](https://giovi321.github.io/smalltv-mod/features/calendar/): the next event of your calendar with a countdown, and the two after it, from a Google, iCloud, Nextcloud or Outlook iCal link or a JSON webhook. On the ESP8266 an HTTPS feed needs a [relay](https://github.com/giovi321/smalltv-mod/tree/main/tools/calendar-relay)
+- [Home Assistant screens](https://giovi321.github.io/smalltv-mod/features/ha/): a JSON draw list published over MQTT becomes a full screen
+- [Theme clocks](https://giovi321.github.io/smalltv-mod/features/themes/): installable `.stheme` clock faces, designed in [SmallTV Studio](https://giovi321.github.io/smalltv-studio/)
+- [Clock theme rotation](https://giovi321.github.io/smalltv-mod/features/theme-rotation/) lets you switch faces on a timer or in sync with local time.
+- [Notifications](https://giovi321.github.io/smalltv-mod/features/notify/): one HTTP request puts a message on the screen for a few seconds
+- [Sunrise and sunset brightness](https://giovi321.github.io/smalltv-mod/features/sun/), a night schedule, an optional web password, and a [WireGuard tunnel](https://giovi321.github.io/smalltv-mod/features/wireguard/) on the ESP32 boards
+
+Not every image has every feature. The lean ESP8266 image, for example, leaves out Home Assistant screens, the usage meter and theme clocks for more heap. See [Which release file to download](https://giovi321.github.io/smalltv-mod/reference/release-assets/).
+
+### Other display modes
 
 <p align="center">
   <img src="docs/public/assets/screen.svg" alt="The SmallTV showing the stock ticker, the Claude usage meter and the plane radar" width="900" />
@@ -45,22 +111,6 @@ Open-source firmware for the GeekMagic SmallTV, a desk cube with a 1.54" colour 
 <p align="center">
   <img src="docs/public/assets/screen4.svg" alt="The rain radar scope: heavy rain over Brest in RainViewer's colours, range rings, the city as a green dot with its name, and the timeline" width="311" />
 </p>
-
-## Features
-
-- [Stock and crypto ticker](https://giovi321.github.io/smalltv-mod/features/ticker/): price, change and a sparkline for up to 8 symbols, from Yahoo Finance, cash.ch or your own webhook, with an optional portfolio P/L page
-- [Bitcoin blockclock](https://giovi321.github.io/smalltv-mod/features/bitcoin/): block height and halving countdown, BTC/THB or BTC/USD and sats per fiat, fees, hashrate, difficulty adjustment and offline Satoshi quotes
-- [Claude usage meter](https://giovi321.github.io/smalltv-mod/features/usage/): your 5-hour and 7-day usage with reset countdowns and an animated mascot, sent by [clawdmeter-daemon](https://github.com/giovi321/clawdmeter-daemon) on your PC
-- [Plane radar](https://giovi321.github.io/smalltv-mod/features/radar/): nearby aircraft on a scope centred on you, from adsb.fi, adsb.lol, a local ADS-B receiver or a webhook. On the ESP8266 the public feeds need a [relay](https://giovi321.github.io/smalltv-mod/features/radar-relay/) ([#140](https://github.com/giovi321/smalltv-mod/issues/140)), and 3.14.1 or later
-- [Rain radar](https://giovi321.github.io/smalltv-mod/features/rain/): the last 2 hours of rain around you from RainViewer, animated, with an optional wind arrow
-- [Calendar](https://giovi321.github.io/smalltv-mod/features/calendar/): the next event of your calendar with a countdown, and the two after it, from a Google, iCloud, Nextcloud or Outlook iCal link or a JSON webhook. On the ESP8266 an HTTPS feed needs a [relay](https://github.com/giovi321/smalltv-mod/tree/main/tools/calendar-relay)
-- [Home Assistant screens](https://giovi321.github.io/smalltv-mod/features/ha/): a JSON draw list published over MQTT becomes a full screen
-- [Theme clocks](https://giovi321.github.io/smalltv-mod/features/themes/): installable `.stheme` clock faces, designed in [SmallTV Studio](https://giovi321.github.io/smalltv-studio/)
-- [Clock theme rotation](https://giovi321.github.io/smalltv-mod/features/theme-rotation/) lets you switch faces on a timer or in sync with local time.
-- [Notifications](https://giovi321.github.io/smalltv-mod/features/notify/): one HTTP request puts a message on the screen for a few seconds
-- [Sunrise and sunset brightness](https://giovi321.github.io/smalltv-mod/features/sun/), a night schedule, an optional web password, and a [WireGuard tunnel](https://giovi321.github.io/smalltv-mod/features/wireguard/) on the ESP32 boards
-
-Not every image has every feature. The lean ESP8266 image, for example, leaves out Home Assistant screens, the usage meter and theme clocks for more heap. See [Which release file to download](https://giovi321.github.io/smalltv-mod/reference/release-assets/).
 
 ## Supported devices
 
@@ -81,7 +131,7 @@ The binary and the install method differ per device, so check yours first: [Hard
 1. Download the image for your device from the [Releases](https://github.com/giovi321/smalltv-mod/releases) page and flash it as in the table above
 2. On first boot, join the open `SmallTV-Setup` hotspot. If no page opens, browse to `http://192.168.4.1`
 3. In the **WiFi** tab, pick your 2.4 GHz network and save. The device reboots and shows its address
-4. Open that address and choose a mode
+4. Open that address and choose **Bitcoin blockclock**, then select THB or USD in the **Bitcoin** tab
 
 The [first-time setup guide](https://giovi321.github.io/smalltv-mod/getting-started/setup/) walks through every tab. If someone gave you a device that is already set up, start with the [user manual](https://giovi321.github.io/smalltv-mod/manual/quick-start/).
 

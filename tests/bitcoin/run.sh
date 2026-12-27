@@ -16,4 +16,13 @@ c++ -std=c++11 -Wall -Wextra -Werror -g -Isrc -I"$JSON_INCLUDE" \
   tests/bitcoin/test_status.cpp -o "$bin"
 "$bin"
 node tests/bitcoin/test_webui.js
+
+# Bitcoin's datetime is a clock consumer even when night mode and themes are off.
+if grep -q "bitcoinOnScreen" src/Clock.cpp &&
+   grep -E "!calendarInUse && !bitcoinOnScreen" src/Clock.cpp >/dev/null; then
+  echo "clock wiring: Bitcoin starts SNTP"
+else
+  echo "FAIL clock wiring: clockReapply does not start SNTP for Bitcoin"; exit 1
+fi
+
 echo "bitcoin tests: all passed"

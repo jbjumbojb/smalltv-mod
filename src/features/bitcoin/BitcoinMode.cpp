@@ -4,6 +4,7 @@
 #include "BitcoinClient.h"
 #include "BitcoinMath.h"
 #include "BitcoinQuotes.h"
+#include "Clock.h"
 #include "Gfx.h"
 #include <Arduino_GFX_Library.h>
 #include <math.h>
@@ -45,12 +46,37 @@ static bool anyError() {
   return false;
 }
 
+static uint32_t currentTimeSlot() {
+  struct tm t;
+  if (!clockNow(t)) return 0xFFFFFFFFUL;
+  // Local calendar + minute: changes for a new minute, a timezone save and DST.
+  return ((uint32_t)(t.tm_year * 366 + t.tm_yday) * 1440UL) +
+         (uint32_t)t.tm_hour * 60UL + (uint32_t)t.tm_min;
+}
+
+static void formatDatetime(char* out, size_t cap) {
+  struct tm t;
+  if (!clockNow(t)) {
+    snprintf(out, cap, "WAITING FOR NTP");
+    return;
+  }
+  if (!strftime(out, cap, "%d %b %Y %H:%M", &t)) {
+    snprintf(out, cap, "TIME ERROR");
+    return;
+  }
+  for (char* p = out; *p; p++)
+    if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 'a' + 'A');
+}
+
 static void header(const char* page) {
   Arduino_GFX* g = gfxDev();
   g->fillRect(0, 0, TFT_WIDTH, 3, BTC_ORANGE);
   textAt("BITCOIN", 8, 11, 2, BTC_ORANGE);
-  int w = gfxTextW(page, 1);
-  textAt(page, TFT_WIDTH - w - 8, 15, 1, BTC_GREY);
+  char datetime[24];
+  formatDatetime(datetime, sizeof datetime);
+  int w = gfxTextW(datetime, 1);
+  textAt(datetime, TFT_WIDTH - w - 8, 15, 1, BTC_GREY);
+  fitCenter(page, 30, 180, 1, BTC_ORANGE);
   if (anyError()) g->fillCircle(229, 32, 3, BTC_RED);
 }
 
@@ -202,22 +228,34 @@ void BitcoinMode::render(const Settings& s) {
     case 2: header("NETWORK"); networkPage(); break;
     default: {
       header("SATOSHI");
-      char quote[150], source[32];
-      btcQuote(quoteIndex_, quote, sizeof quote, source, sizeof source);
+      char quote[BTC_QUOTE_TEXT_CAP], source[BTC_QUOTE_SOURCE_CAP];
+      const BitcoinData& d = btcData();
+      if (d.haveOnlineQuote) {
+        strncpy(quote, d.onlineQuote, sizeof quote - 1);
+        quote[sizeof quote - 1] = 0;
+        strncpy(source, d.onlineSource, sizeof source - 1);
+        source[sizeof source - 1] = 0;
+      } else {
+        btcQuote(quoteIndex_, quote, sizeof quote, source, sizeof source);
+      }
       g->fillRoundRect(104, 39, 32, 3, 1, BTC_ORANGE);
-      char lines[8][37];
-      uint8_t size = 2, chars = 18, maxLines = 7;
+      char lines[9][37];
+      uint8_t size = 3, chars = 12, maxLines = 6;
       uint8_t n = wrapQuote(quote, chars, maxLines, lines);
+      if (n > maxLines) {
+        size = 2; chars = 18; maxLines = 9;
+        n = wrapQuote(quote, chars, maxLines, lines);
+      }
       if (n > maxLines) {
         size = 1; chars = 36; maxLines = 8;
         n = wrapQuote(quote, chars, maxLines, lines);
       }
       if (n > maxLines) n = maxLines;
-      int pitch = size == 2 ? 20 : 12;
-      int y = size == 2 ? 55 : 58;
+      int pitch = size == 3 ? 24 : (size == 2 ? 18 : 12);
+      int y = size == 3 ? 49 : (size == 2 ? 44 : 58);
       for (uint8_t i = 0; i < n; i++)
         fitCenter(lines[i], y + i * pitch, 228, size, BTC_TEXT);
-      fitCenter(source, 204, 228, 1, BTC_GREY);
+      fitCenter(source, size == 1 ? 204 : 211, 228, 1, BTC_GREY);
       break;
     }
   }
@@ -264,6 +302,11 @@ void BitcoinMode::service(const Settings& s) {
   if ((uint32_t)(millis() - lastRotate_) >= (uint32_t)s.bitcoin.rotateSec * 1000UL)
     nextPage();
   btcService(s);
+  uint32_t timeSlot = currentTimeSlot();
+  if (timeSlot != lastTimeSlot_) {
+    lastTimeSlot_ = timeSlot;
+    needRender_ = true;
+  }
   uint32_t revision = btcRevision();
   if (!needRender_ && revision == lastRevision_) return;
   render(s);

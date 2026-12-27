@@ -71,7 +71,7 @@ struct BtcSettings {
   uint8_t  currency;      // BTC_CURRENCY_THB or BTC_CURRENCY_USD
   uint16_t pollSec;       // height, fees and selected fiat price
   uint16_t rotateSec;     // seconds per block/price/network/quote page
-  bool     showQuote;     // include the offline Satoshi quote page
+  bool     showQuote;     // include the Satoshi quote page (online + offline fallback)
 
   void setDefaults();
   void toJson(JsonObject o) const;

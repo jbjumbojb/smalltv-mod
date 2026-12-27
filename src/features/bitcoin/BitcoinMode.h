@@ -21,6 +21,7 @@ class BitcoinMode : public DisplayMode {
   uint8_t  curPage_ = 0;
   uint8_t  quoteIndex_ = 0;
   uint32_t lastRotate_ = 0;
+  uint32_t lastTimeSlot_ = 0xFFFFFFFF;
   uint32_t lastRevision_ = 0xFFFFFFFF;
   bool     needRender_ = true;
 };

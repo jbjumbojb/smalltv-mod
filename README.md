@@ -40,7 +40,7 @@ The new native **Bitcoin** mode rotates through four pages:
 1. **Blockclock** — current block height, next halving height, blocks remaining and progress through the 210,000-block era.
 2. **Price** — BTC/THB with sats per THB, or BTC/USD with sats per USD. Choose the currency in the web UI; the inverse is calculated on the device.
 3. **Network** — next-block and one-hour fee estimates in sat/vB, current hashrate, blocks to the next difficulty adjustment and its predicted signed percentage.
-4. **Satoshi** — a rotating selection of six sourced quotes stored in the firmware, available even offline.
+4. **Satoshi** — random screen-ready quotes downloaded from `satoshi-quote.pages.dev`, with six sourced quotes stored in the firmware as an offline fallback.
 
 ### Set it up
 
@@ -48,7 +48,7 @@ The new native **Bitcoin** mode rotates through four pages:
 2. Open the **Bitcoin** tab and choose **THB** or **USD**, the page dwell and the fast-data refresh period.
 3. Keep the quote page enabled or turn it off, then press **Save settings**.
 
-THB comes from Bitkub's public BTC/THB market. Block height, USD price, fees, difficulty and hashrate come from mempool.space. No API key or NTP clock is required. Each feed retries independently, keeps its last good value after an error, and reports its status in the Bitcoin tab. Difficulty refreshes at most every 5 minutes and hashrate every 15 minutes; height, fees and price default to 60 seconds.
+THB comes from Bitkub's public BTC/THB market. Block height, USD price, fees, difficulty and hashrate come from mempool.space. Online quotes come from numbered static JSON files at `satoshi-quote.pages.dev`. No API key is required. The header shows local date/time using SNTP and the configured timezone; until it syncs, the other content still works. Each feed retries independently, keeps its last good value after an error, and reports its status in the Bitcoin tab. Difficulty refreshes at most every 5 minutes, hashrate every 15 minutes, and online quotes every 5 minutes; height, fees and price default to 60 seconds.
 
 On a SmallTV Pro or NM-TV-154, the configurable **Next page** button action advances these pages in standalone Bitcoin mode. On every board, pages rotate automatically and page dots show the position.
 
@@ -79,7 +79,7 @@ In the device web UI, choose **System → Manual update (OTA)** and upload `firm
 
 ## Features
 
-- [Bitcoin blockclock](https://giovi321.github.io/smalltv-mod/features/bitcoin/): block height and halving countdown, BTC/THB or BTC/USD and sats per fiat, fees, hashrate, difficulty adjustment and offline Satoshi quotes
+- [Bitcoin blockclock](https://giovi321.github.io/smalltv-mod/features/bitcoin/): block height and halving countdown, BTC/THB or BTC/USD and sats per fiat, fees, hashrate, difficulty adjustment, local datetime and online Satoshi quotes with an offline fallback
 - [Stock and crypto ticker](https://giovi321.github.io/smalltv-mod/features/ticker/): price, change and a sparkline for up to 8 symbols, from Yahoo Finance, cash.ch or your own webhook, with an optional portfolio P/L page
 - [Claude usage meter](https://giovi321.github.io/smalltv-mod/features/usage/): your 5-hour and 7-day usage with reset countdowns and an animated mascot, sent by [clawdmeter-daemon](https://github.com/giovi321/clawdmeter-daemon) on your PC
 - [Plane radar](https://giovi321.github.io/smalltv-mod/features/radar/): nearby aircraft on a scope centred on you, from adsb.fi, adsb.lol, a local ADS-B receiver or a webhook. On the ESP8266 the public feeds need a [relay](https://giovi321.github.io/smalltv-mod/features/radar-relay/) ([#140](https://github.com/giovi321/smalltv-mod/issues/140)), and 3.14.1 or later

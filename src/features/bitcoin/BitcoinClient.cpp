@@ -18,12 +18,16 @@ static const uint32_t BTC_BODY_DEADLINE_MS = 15000;
 static const uint16_t BTC_TLS_RX = 2048;
 static const uint32_t BTC_RETRY_FIRST_MS = 30000;
 static const uint32_t BTC_RATE_LIMIT_MS = 300000;
+static const uint32_t BTC_QUOTE_PERIOD_MS = 300000;       // one new static quote / 5 min
+static const uint32_t BTC_QUOTE_INFO_PERIOD_MS = 86400000UL;  // catalog range / day
 
 static BitcoinData g_data;
 static uint32_t g_revision = 0;
 static uint8_t g_currency = BTC_CURRENCY_THB;
+static uint16_t g_quoteRequestId = 0;
 static TlsSession g_mempoolSession;
 static TlsSession g_bitkubSession;
+static TlsSession g_quoteSession;
 
 const BitcoinData& btcData() { return g_data; }
 const BtcFeedState& btcFeed(uint8_t feed) { return g_data.feeds[feed]; }
@@ -35,8 +39,10 @@ static const char N_FEES[] PROGMEM = "fees";
 static const char N_PRICE[] PROGMEM = "price";
 static const char N_DIFFICULTY[] PROGMEM = "difficulty";
 static const char N_HASHRATE[] PROGMEM = "hashrate";
+static const char N_QUOTE_INFO[] PROGMEM = "quote index";
+static const char N_QUOTE[] PROGMEM = "quote";
 static const char* const kNames[BTC_FEED_COUNT] PROGMEM = {
-  N_HEIGHT, N_FEES, N_PRICE, N_DIFFICULTY, N_HASHRATE
+  N_HEIGHT, N_FEES, N_PRICE, N_DIFFICULTY, N_HASHRATE, N_QUOTE_INFO, N_QUOTE
 };
 const char* btcFeedName(uint8_t feed) {
   return feed < BTC_FEED_COUNT ? (const char*)pgm_read_ptr(&kNames[feed]) : PSTR("unknown");
@@ -69,6 +75,14 @@ static String feedUrl(uint8_t feed, uint8_t currency) {
            : F("https://api.bitkub.com/api/v3/market/ticker?sym=btc_thb");
     case BTC_FEED_DIFFICULTY: return F("https://mempool.space/api/v1/difficulty-adjustment");
     case BTC_FEED_HASHRATE: return F("https://mempool.space/api/v1/mining/hashrate/1m");
+    case BTC_FEED_QUOTE_INFO: return F("https://satoshi-quote.pages.dev/info.json");
+    case BTC_FEED_QUOTE: {
+      if (!g_data.haveQuoteCatalog || !g_quoteRequestId) return String();
+      String url(F("https://satoshi-quote.pages.dev/quotes/"));
+      url += (int)g_quoteRequestId;
+      url += F(".json");
+      return url;
+    }
     default: return String();
   }
 }
@@ -162,13 +176,37 @@ __attribute__((noinline)) static void feedFilter(uint8_t feed, uint8_t currency,
     case BTC_FEED_HASHRATE:
       filter["currentHashrate"] = true;
       break;
+    case BTC_FEED_QUOTE_INFO:
+      filter["version"] = true;
+      filter["count"] = true;
+      filter["minId"] = true;
+      filter["maxId"] = true;
+      filter["quotePattern"] = true;
+      break;
+    case BTC_FEED_QUOTE:
+      filter["id"] = true;
+      filter["quote"] = true;
+      filter["source"] = true;
+      break;
     default: break;  // height is read by parseHeightText(), not as JSON
   }
 }
 
+static bool copyAscii(const char* src, char* out, size_t cap) {
+  if (!src || !cap) return false;
+  size_t n = strlen(src);
+  if (!n || n >= cap) return false;
+  for (size_t i = 0; i < n; i++) {
+    const unsigned char c = (unsigned char)src[i];
+    if (c < 32 || c > 126) return false;
+  }
+  memcpy(out, src, n + 1);
+  return true;
+}
+
 __attribute__((noinline)) static bool feedApply(uint8_t feed, uint8_t currency,
                                                  const JsonDocument& doc) {
-  double a, b, c;
+  double a, b, c, d;
   switch (feed) {
     case BTC_FEED_FEES:
       if (!jsonNumber(doc["fastestFee"], a) || !jsonNumber(doc["hourFee"], b) ||
@@ -200,6 +238,29 @@ __attribute__((noinline)) static bool feedApply(uint8_t feed, uint8_t currency,
       g_data.hashrate = a;
       g_data.haveHashrate = true;
       return true;
+    case BTC_FEED_QUOTE_INFO: {
+      const char* pattern = doc["quotePattern"].as<const char*>();
+      if (!jsonNumber(doc["version"], a) || !jsonNumber(doc["count"], b) ||
+          !jsonNumber(doc["minId"], c) || !jsonNumber(doc["maxId"], d) ||
+          a != 1 || b < 1 || b > 1000 || c < 1 || d > 1000 ||
+          floor(b) != b || floor(c) != c || floor(d) != d || d < c ||
+          d - c + 1 != b || !pattern || strcmp(pattern, "quotes/{id}.json")) return false;
+      g_data.quoteMinId = (uint16_t)c;
+      g_data.quoteMaxId = (uint16_t)d;
+      g_data.haveQuoteCatalog = true;
+      return true;
+    }
+    case BTC_FEED_QUOTE: {
+      char text[BTC_QUOTE_TEXT_CAP], source[BTC_QUOTE_SOURCE_CAP];
+      if (!g_quoteRequestId || !jsonNumber(doc["id"], a) || a != g_quoteRequestId ||
+          !copyAscii(doc["quote"].as<const char*>(), text, sizeof text) ||
+          !copyAscii(doc["source"].as<const char*>(), source, sizeof source)) return false;
+      memcpy(g_data.onlineQuote, text, strlen(text) + 1);
+      memcpy(g_data.onlineSource, source, strlen(source) + 1);
+      g_data.onlineQuoteId = g_quoteRequestId;
+      g_data.haveOnlineQuote = true;
+      return true;
+    }
     default: return false;
   }
 }
@@ -253,11 +314,20 @@ static bool fetchFeed(const Settings& s, uint8_t feed) {
     return false;
   }
 
-  TlsSession* session = feed == BTC_FEED_PRICE && g_currency == BTC_CURRENCY_THB
+  const bool quoteFeed = feed == BTC_FEED_QUOTE_INFO || feed == BTC_FEED_QUOTE;
+  TlsSession* session = quoteFeed ? &g_quoteSession
+                      : (feed == BTC_FEED_PRICE && g_currency == BTC_CURRENCY_THB)
                       ? &g_bitkubSession : &g_mempoolSession;
   std::unique_ptr<NetClient> client(
       platformMakeSecureClient(BTC_TLS_RX, session, 512, /*cheapCiphers=*/false));
   if (!client) { f.stage = BTC_LOW_HEAP; return false; }
+
+  if (feed == BTC_FEED_QUOTE) {
+    const uint32_t count = (uint32_t)g_data.quoteMaxId - g_data.quoteMinId + 1;
+    g_quoteRequestId = g_data.quoteMinId + platformRandom() % count;
+  }
+  const String url = feedUrl(feed, g_currency);
+  if (url.isEmpty()) { f.stage = BTC_PARSE_ERROR; return false; }
 
   HTTPClient http;
   http.setTimeout(s.httpTimeout);
@@ -265,7 +335,7 @@ static bool fetchFeed(const Settings& s, uint8_t feed) {
   // The JSON parsers consume the raw stream. HTTP/1.0 avoids chunked framing,
   // which neither core removes from getStream() for this use.
   http.useHTTP10(true);
-  if (!http.begin(*client, feedUrl(feed, g_currency))) {
+  if (!http.begin(*client, url)) {
     f.stage = BTC_CONNECT_FAIL;
     return false;
   }
@@ -288,6 +358,8 @@ static bool fetchFeed(const Settings& s, uint8_t feed) {
 
 static uint32_t feedPeriodMs(const Settings& s, uint8_t feed) {
   uint32_t poll = (uint32_t)s.bitcoin.pollSec * 1000UL;
+  if (feed == BTC_FEED_QUOTE_INFO) return BTC_QUOTE_INFO_PERIOD_MS;
+  if (feed == BTC_FEED_QUOTE) return BTC_QUOTE_PERIOD_MS;
   if (feed == BTC_FEED_DIFFICULTY) return poll > 300000UL ? poll : 300000UL;
   if (feed == BTC_FEED_HASHRATE) return poll > 900000UL ? poll : 900000UL;
   return poll;
@@ -306,6 +378,7 @@ static uint32_t retryMs(const Settings& s, uint8_t feed) {
 
 void btcInit(const Settings& s) {
   g_data = BitcoinData();
+  g_quoteRequestId = 0;
   g_currency = s.bitcoin.currency == BTC_CURRENCY_USD
              ? BTC_CURRENCY_USD : BTC_CURRENCY_THB;
   g_revision++;
@@ -323,6 +396,10 @@ void btcService(const Settings& s) {
   uint32_t now = millis();
   uint8_t feed = BTC_FEED_COUNT;
   for (uint8_t i = 0; i < BTC_FEED_COUNT; i++) {
+    const bool quoteFeed = i == BTC_FEED_QUOTE_INFO || i == BTC_FEED_QUOTE;
+    if (!s.bitcoin.showQuote && quoteFeed) continue;
+    // A numbered quote cannot be chosen until info.json has supplied its range.
+    if (i == BTC_FEED_QUOTE && !g_data.haveQuoteCatalog) continue;
     if ((int32_t)(now - g_data.feeds[i].nextTryMs) >= 0) { feed = i; break; }
   }
   if (feed == BTC_FEED_COUNT) return;

@@ -445,13 +445,13 @@ void setup() {
   Serial.println("[boot] net");
   netAllowRetry(!g_safeMode);   // a retry's reboot would clear the crash flag
   netBegin(g_settings, bootProgress);
-  // Arm SNTP now that WiFi (STA) is up — but only if night mode is enabled, so a
+  // Arm SNTP now that WiFi (STA) is up — but only for a feature that needs it, so a
   // ticker-only device doesn't pay the SNTP heap cost (which can starve the cash.ch
-  // TLS handshake on the ESP8266). clockReapply arms it iff needed. Skipped after a
-  // crash so a fault in here can't boot-loop before the web server starts (the
-  // device then comes up in safe mode, OTA-recoverable, instead of needing UART).
-  // ...unless a WireGuard tunnel is configured, which needs the clock and only
-  // exists on an ESP32 where the heap argument for the skip does not apply.
+  // TLS handshake on the ESP8266). clockReapply arms it iff needed. Bitcoin uses it
+  // for the local datetime; theme clocks, the calendar, night mode and WireGuard do
+  // too. Skipped after a crash so a fault in here can't boot-loop before the web
+  // server starts (the device then comes up in safe mode, OTA-recoverable, instead
+  // of needing UART). WireGuard only exists on ESP32, where that heap risk is moot.
   if (!g_safeMode || wgNeedsClock(g_settings)) clockReapply(g_settings);
 
   // Optional WireGuard tunnel (ESP32 targets). Arms the state machine only;

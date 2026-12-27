@@ -13,6 +13,9 @@ assert.match(html,/\['ticker','bitcoin','usage','radar','rain','calendar','ha'\]
 assert.match(html,/if\(\$\('bitcoin'\)\)o\.bitcoin=/);
 assert.match(html,/sc\('carouselBitcoin',c\.carouselBitcoin===true\)/);
 assert.match(html,/function btcFeedLine\(f\)/);
+assert.match(html,/satoshi-quote\.pages\.dev/);
+assert.match(html,/local date and time using the timezone in Display/);
+assert.match(html,/C\.mode==='bitcoin'/);
 
 const helpers=between('function $(id)','// sun begin');
 const feat=between('var MODEOPT=','function modeChanged()');

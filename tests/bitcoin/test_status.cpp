@@ -13,9 +13,9 @@ struct StringSink : smalltv::Sink {
 int main() {
   StringSink sink;
   smalltv::PieceWriter<7> out(sink);  // force many small writes
-  smalltv::writeStatusBitcoin(out, "THB", 5, [](size_t i) {
+  smalltv::writeStatusBitcoin(out, "THB", 7, [](size_t i) {
     smalltv::StatusBitcoinFeed f;
-    static const char* const names[] = {"height", "fees", "price", "difficulty", "hashrate"};
+    static const char* const names[] = {"height", "fees", "price", "difficulty", "hashrate", "quote index", "quote"};
     f.name = names[i];
     f.stage = i == 2 ? "HTTP error" : (i == 4 ? "low heap" : "ok");
     f.error = i >= 2;
@@ -32,7 +32,7 @@ int main() {
   JsonObject b = doc["bitcoin"];
   const char* currency = b["currency"];
   JsonArrayConst feeds = b["feeds"].as<JsonArrayConst>();
-  if (!b || !currency || strcmp(currency, "THB") || feeds.size() != 5) return 2;
+  if (!b || !currency || strcmp(currency, "THB") || feeds.size() != 7) return 2;
   JsonObjectConst f0 = feeds[0];
   JsonObjectConst f2 = feeds[2];
   JsonObjectConst f3 = feeds[3];

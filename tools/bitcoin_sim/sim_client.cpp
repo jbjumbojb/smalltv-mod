@@ -23,7 +23,7 @@ uint32_t btcRevision() { return g_simRevision; }
 uint8_t btcCurrency() { return g_simCurrency; }
 
 const char* btcFeedName(uint8_t feed) {
-  static const char* const names[] = {"height", "fees", "price", "difficulty", "hashrate"};
+  static const char* const names[] = {"height", "fees", "price", "difficulty", "hashrate", "quote index", "quote"};
   return feed < BTC_FEED_COUNT ? names[feed] : "unknown";
 }
 const char* btcStageName(BtcStage stage) {

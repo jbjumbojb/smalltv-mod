@@ -158,6 +158,10 @@ static inline uint32_t platformFreeContStack() { return ESP.getFreeContStack(); 
 #endif
 
 // ---- common: wall-clock time (SNTP) ---------------------------------------
+// Hardware randomness for non-security choices such as a random quote file.
+// Defined per core in Platform.cpp; native client tests provide a fixed value.
+uint32_t platformRandom();
+
 // True once SNTP has set the clock (epoch past 2021-01-01). Until then the
 // caller must treat time as unknown (night mode stays off = fail-safe on).
 static inline bool platformTimeValid() { return time(nullptr) > 1609459200; }

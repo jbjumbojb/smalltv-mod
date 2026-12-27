@@ -8,6 +8,7 @@
 #include "Settings.h"
 #include "BitcoinMode.h"
 #include "BitcoinClient.h"
+#include "Clock.h"
 #include "Gfx.h"
 
 uint32_t g_fakeMillis = 0;
@@ -18,6 +19,17 @@ WiFiClass WiFi;
 MDNSClass MDNS;
 UpdateClass Update;
 EspClass ESP;
+
+bool clockNow(struct tm& out) {
+  out = {};
+  out.tm_year = 126;  // 2026-12-27 13:24, a deterministic header for screenshots
+  out.tm_mon = 11;
+  out.tm_mday = 27;
+  out.tm_hour = 13;
+  out.tm_min = 24;
+  out.tm_yday = 360;
+  return true;
+}
 
 void simGfxBegin();
 uint16_t* simFramebuffer();
@@ -54,6 +66,12 @@ static void fillFixture(uint32_t height, double price) {
   d.diffRemaining = 160; d.diffProgress = 92.063492f;
   d.diffChange = -6.856209f; d.haveDifficulty = true;
   d.hashrate = 8.453247857931932e20; d.haveHashrate = true;
+  d.quoteMinId = 1; d.quoteMaxId = 29; d.haveQuoteCatalog = true;
+  d.onlineQuoteId = 6;
+  snprintf(d.onlineQuote, sizeof d.onlineQuote, "%s",
+           "Lost coins only make everyone else's coins worth slightly more. Think of it as a donation to everyone.");
+  snprintf(d.onlineSource, sizeof d.onlineSource, "BITCOINTALK - 2010");
+  d.haveOnlineQuote = true;
   for (uint8_t i = 0; i < BTC_FEED_COUNT; i++) {
     d.feeds[i].stage = BTC_OK;
     d.feeds[i].http = 200;
@@ -112,6 +130,11 @@ int main(int argc, char** argv) {
   runFor(s, (uint32_t)s.bitcoin.rotateSec * 1000UL + 200UL, "auto rotation");
   next(s, "price again");
   next(s, "network again");
+  BitcoinData& quoteData = simBtcData();
+  quoteData.onlineQuoteId = 17;
+  snprintf(quoteData.onlineQuote, sizeof quoteData.onlineQuote, "I am not Dorian Nakamoto.");
+  snprintf(quoteData.onlineSource, sizeof quoteData.onlineSource, "P2P FOUNDATION - 2014");
+  simBtcDirty();
   next(s, "Satoshi quote 2");
 
   // A seven-digit height and its comma grouping at the largest text size.

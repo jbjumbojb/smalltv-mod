@@ -22,6 +22,8 @@ UpdateClass Update;
 EspClass ESP;
 FSClass LittleFS;
 
+uint32_t platformRandom() { return 123456789UL; }  // deterministic native quote selection
+
 static bool tlsReady = true;
 bool tlsHeapReady(uint32_t, uint32_t) { return tlsReady; }
 
@@ -132,6 +134,33 @@ static void testParsers() {
   CHECK(eh > 845.2 && eh < 845.5);
   CHECK(!parse(BTC_FEED_HASHRATE, BTC_CURRENCY_THB, "{\"currentHashrate\":0}"));
   CHECK(g_data.hashrate / 1e18 > 845.2);
+
+  CHECK(parse(BTC_FEED_QUOTE_INFO, BTC_CURRENCY_THB,
+      "{\"version\":1,\"count\":29,\"minId\":1,\"maxId\":29,"
+      "\"quotePattern\":\"quotes/{id}.json\",\"quoteMaxChars\":149}"));
+  CHECK(g_data.haveQuoteCatalog && g_data.quoteMinId == 1 && g_data.quoteMaxId == 29);
+  CHECK(!parse(BTC_FEED_QUOTE_INFO, BTC_CURRENCY_THB,
+      "{\"version\":1,\"count\":2,\"minId\":1,\"maxId\":29,"
+      "\"quotePattern\":\"quotes/{id}.json\"}"));
+  CHECK(g_data.quoteMaxId == 29);
+  CHECK(!parse(BTC_FEED_QUOTE_INFO, BTC_CURRENCY_THB,
+      "{\"version\":1,\"count\":29,\"minId\":1,\"maxId\":29,"
+      "\"quotePattern\":\"other/{id}.json\"}"));
+
+  g_quoteRequestId = 12;
+  CHECK(parse(BTC_FEED_QUOTE, BTC_CURRENCY_THB,
+      "{\"id\":12,\"quote\":\"A short Satoshi quote.\",\"source\":\"BITCOINTALK - 2010\"}"));
+  CHECK(g_data.haveOnlineQuote && g_data.onlineQuoteId == 12);
+  CHECK(!strcmp(g_data.onlineQuote, "A short Satoshi quote."));
+  CHECK(!strcmp(g_data.onlineSource, "BITCOINTALK - 2010"));
+  CHECK(!parse(BTC_FEED_QUOTE, BTC_CURRENCY_THB,
+      "{\"id\":13,\"quote\":\"Wrong file\",\"source\":\"BITCOINTALK - 2010\"}"));
+  CHECK(!parse(BTC_FEED_QUOTE, BTC_CURRENCY_THB,
+      "{\"id\":12,\"quote\":\"Line\\nbreak\",\"source\":\"BITCOINTALK - 2010\"}"));
+  CHECK(!parse(BTC_FEED_QUOTE, BTC_CURRENCY_THB,
+      std::string("{\"id\":12,\"quote\":\"") + std::string(150, 'x') +
+      "\",\"source\":\"BITCOINTALK - 2010\"}"));
+  CHECK(!strcmp(g_data.onlineQuote, "A short Satoshi quote."));  // failures keep the good quote
 }
 
 static void testBodyDeadline() {
@@ -179,12 +208,32 @@ static void testScheduler() {
   CHECK(httpRequests() == requests + 4 && g_data.haveDifficulty);
   serve(s, "{\"currentHashrate\":8.45e20}");
   CHECK(httpRequests() == requests + 5 && g_data.haveHashrate);
+  serve(s, "{\"version\":1,\"count\":29,\"minId\":1,\"maxId\":29,"
+           "\"quotePattern\":\"quotes/{id}.json\"}");
+  CHECK(httpRequests() == requests + 6 && g_data.haveQuoteCatalog);
+  // The request ID comes from the hardware RNG (a fixed value in the host shim).
+  // serve() runs after the URL is formed, so its body must use that same ID below.
+  g_quoteRequestId = g_data.quoteMinId + platformRandom() % g_data.quoteMaxId;
+  char quoteJson[240];
+  snprintf(quoteJson, sizeof quoteJson,
+           "{\"id\":%u,\"quote\":\"Downloaded quote\",\"source\":\"BITCOINTALK - 2010\"}",
+           (unsigned)g_quoteRequestId);
+  serve(s, quoteJson);
+  CHECK(httpRequests() == requests + 7 && g_data.haveOnlineQuote);
+  CHECK(!strcmp(g_data.onlineQuote, "Downloaded quote"));
   btcService(s);
-  CHECK(httpRequests() == requests + 5);  // nothing due; never a request burst
+  CHECK(httpRequests() == requests + 7);  // nothing due; never a request burst
 
   CHECK(feedPeriodMs(s, BTC_FEED_HEIGHT) == 60000);
   CHECK(feedPeriodMs(s, BTC_FEED_DIFFICULTY) == 300000);
   CHECK(feedPeriodMs(s, BTC_FEED_HASHRATE) == 900000);
+  CHECK(feedPeriodMs(s, BTC_FEED_QUOTE_INFO) == 86400000UL);
+  CHECK(feedPeriodMs(s, BTC_FEED_QUOTE) == 300000);
+  CHECK(feedUrl(BTC_FEED_QUOTE_INFO, BTC_CURRENCY_THB) ==
+        "https://satoshi-quote.pages.dev/info.json");
+  CHECK(g_quoteRequestId >= g_data.quoteMinId && g_quoteRequestId <= g_data.quoteMaxId);
+  CHECK(feedUrl(BTC_FEED_QUOTE, BTC_CURRENCY_THB).startsWith(
+        "https://satoshi-quote.pages.dev/quotes/"));
   CHECK(feedUrl(BTC_FEED_PRICE, BTC_CURRENCY_THB) ==
         "https://api.bitkub.com/api/v3/market/ticker?sym=btc_thb");
   CHECK(feedUrl(BTC_FEED_PRICE, BTC_CURRENCY_USD) ==
@@ -194,7 +243,7 @@ static void testScheduler() {
   btcForceRefresh();
   tlsReady = false;
   btcService(s);
-  CHECK(httpRequests() == requests + 5);
+  CHECK(httpRequests() == requests + 7);
   CHECK(btcFeed(BTC_FEED_HEIGHT).error);
   CHECK(btcFeed(BTC_FEED_HEIGHT).stage == BTC_LOW_HEAP);
   CHECK(g_data.height == 981632);
@@ -214,6 +263,21 @@ static void testScheduler() {
   CHECK(retryMs(s, BTC_FEED_HASHRATE) == 900000);
   s.bitcoin.pollSec = 600;
   CHECK(retryMs(s, BTC_FEED_FEES) == 600000);
+
+  const unsigned beforeSkip = httpRequests();
+  for (uint8_t i = 0; i < BTC_FEED_COUNT; i++)
+    g_data.feeds[i].nextTryMs = millis() + 1000000UL;
+  g_data.feeds[BTC_FEED_QUOTE_INFO].nextTryMs = millis();
+  g_data.feeds[BTC_FEED_QUOTE].nextTryMs = millis();
+  s.bitcoin.showQuote = false;
+  btcService(s);
+  CHECK(httpRequests() == beforeSkip);  // no quote traffic when the page is off
+
+  s.bitcoin.showQuote = true;
+  g_data.haveQuoteCatalog = false;
+  g_data.feeds[BTC_FEED_QUOTE_INFO].nextTryMs = millis() + 1000000UL;
+  btcService(s);
+  CHECK(httpRequests() == beforeSkip);  // a quote waits for the catalog range
 }
 
 int main() {

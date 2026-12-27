@@ -56,7 +56,11 @@ void clockReapply(const Settings& s) {
   // before its first download.
   const bool calendarInUse = WITH_CALENDAR &&
       (s.mode == MODE_CALENDAR || (s.mode == MODE_CAROUSEL && s.carouselCalendar));
-  if (!s.clock.nightEnabled && !s.clock.sunEnabled && !wgNeedsClock(s) && !themeOnScreen && !calendarInUse)
+  // Bitcoin shows local date/time above every page, so it needs SNTP too.
+  const bool bitcoinOnScreen = WITH_BITCOIN &&
+      (s.mode == MODE_BITCOIN || (s.mode == MODE_CAROUSEL && s.carouselBitcoin));
+  if (!s.clock.nightEnabled && !s.clock.sunEnabled && !wgNeedsClock(s) &&
+      !themeOnScreen && !calendarInUse && !bitcoinOnScreen)
     return;
   if (!s_ntpStarted || s.clock.tzPosix != s_armedTz) clockBegin(s);
 }

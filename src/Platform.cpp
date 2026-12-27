@@ -5,6 +5,14 @@
 #include "config.h"
 #include "CrashRecord.h"
 
+uint32_t platformRandom() {
+#if defined(SMALLTV_FAMILY_ESP32)
+  return esp_random();
+#else
+  return ESP.random();
+#endif
+}
+
 #if defined(SMALLTV_FAMILY_ESP32)
 #include <esp_sntp.h>
 
